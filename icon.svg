@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#0f0c29"/>
+      <stop offset="50%"  stop-color="#302b63"/>
+      <stop offset="100%" stop-color="#24243e"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%"   stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="tip" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%"   stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fond arrondi -->
+  <rect width="512" height="512" rx="110" fill="url(#bg)"/>
+
+  <!-- Étoiles décoratives -->
+  <circle cx="100" cy="120" r="6"  fill="#fbbf24" opacity=".7"/>
+  <circle cx="420" cy="100" r="4"  fill="#34d399" opacity=".6"/>
+  <circle cx="80"  cy="390" r="5"  fill="#a78bfa" opacity=".5"/>
+  <circle cx="440" cy="380" r="7"  fill="#fbbf24" opacity=".6"/>
+  <circle cx="380" cy="440" r="4"  fill="#f472b6" opacity=".5"/>
+  <circle cx="140" cy="450" r="5"  fill="#60a5fa" opacity=".5"/>
+
+  <!-- Corps du crayon (rectangle incliné) -->
+  <g transform="translate(256,256) rotate(-35) translate(-60,-140)">
+    <!-- Gomme -->
+    <rect x="30" y="0"  width="60" height="38" rx="8" fill="#f87171"/>
+    <rect x="30" y="32" width="60" height="10"        fill="#fca5a5" opacity=".5"/>
+    <!-- Corps -->
+    <rect x="30" y="42" width="60" height="200" fill="url(#body)"/>
+    <!-- Bande décorative -->
+    <rect x="30" y="218" width="60" height="14" fill="#c4b5fd"/>
+    <!-- Partie bois -->
+    <polygon points="30,232 90,232 75,285 45,285" fill="#fde68a"/>
+    <!-- Pointe -->
+    <polygon points="45,285 75,285 60,320" fill="url(#tip)"/>
+    <!-- Reflet sur le corps -->
+    <rect x="36" y="50" width="14" height="170" rx="7" fill="rgba(255,255,255,0.15)"/>
+  </g>
+
+  <!-- Lettre A stylisée en bas à droite -->
+  <text x="365" y="430" font-family="system-ui,sans-serif" font-weight="900"
+        font-size="110" fill="url(#tip)" opacity=".9">A</text>
+</svg>

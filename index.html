@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>LettreMagique</title>
+
+  <!-- PWA / Web App Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- iOS : comportement "app native" quand ajoutée à l'écran d'accueil -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="LettreMagique">
+
+  <!-- Android Chrome : couleur de la barre système -->
+  <meta name="theme-color" content="#302b63">
+
+  <!-- Description pour les moteurs (optionnel mais utile) -->
+  <meta name="description" content="Apprends à écrire les lettres et les chiffres en t'amusant !">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box; margin: 0; padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none; -webkit-user-select: none;
+    }
+    :root {
+      --bg0: #0f0c29; --bg1: #302b63; --bg2: #24243e;
+      --surface: rgba(255,255,255,0.08);
+      --border:  rgba(255,255,255,0.12);
+      --primary: #a78bfa; --accent: #fbbf24; --success: #34d399; --danger: #f87171;
+      --text: #f1f5f9; --muted: #94a3b8;
+    }
+    html, body {
+      height: 100%; overflow: hidden;
+      background: linear-gradient(140deg, var(--bg0), var(--bg1), var(--bg2));
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #app {
+      width: min(480px, 100vw);
+      height: 100dvh;
+      position: relative; overflow: hidden;
+    }
+
+    /* ── SCREENS ─────────────────────────────────────── */
+    .screen {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 18px 16px 12px;
+      overflow-y: auto; overflow-x: hidden;
+      transition: opacity .3s ease, transform .3s ease;
+    }
+    .screen.hidden  { opacity: 0; transform: scale(.96) translateY(6px); pointer-events: none; }
+    .screen.visible { opacity: 1; transform: none; pointer-events: all; }
+
+    /* ── MENU ─────────────────────────────────────────── */
+    .menu-logo   { font-size: 2.8rem; line-height: 1; margin-bottom: 2px; }
+    .menu-title  {
+      font-size: 1.75rem; font-weight: 900; letter-spacing: -.5px;
+      background: linear-gradient(90deg,#a78bfa,#fbbf24,#34d399);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .menu-sub   { font-size: .82rem; color: var(--muted); margin-bottom: 18px; }
+    .section-lbl {
+      align-self: flex-start;
+      font-size: .7rem; text-transform: uppercase; letter-spacing: 2px;
+      color: var(--muted); margin: 10px 0 6px;
+    }
+    .char-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      gap: 6px; width: 100%;
+    }
+    .char-btn {
+      aspect-ratio: 1; border-radius: 13px; border: none;
+      font-size: 1.15rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      transition: transform .1s, filter .1s;
+      box-shadow: 0 2px 8px rgba(0,0,0,.35);
+    }
+    .char-btn.letter { background: linear-gradient(135deg,#6366f1,#8b5cf6); color: #fff; }
+    .char-btn.digit  { background: linear-gradient(135deg,#f59e0b,#ef4444); color: #fff; }
+    .char-btn.done   { background: linear-gradient(135deg,#059669,#34d399); color: #fff; }
+    .char-btn.done::after {
+      content: '★'; position: absolute; top: 2px; right: 3px;
+      font-size: .55rem; color: #fef9c3;
+    }
+    .char-btn:active { transform: scale(.86); }
+
+    /* ── TRACE ────────────────────────────────────────── */
+    .trace-top {
+      width: 100%; display: flex; align-items: center; gap: 10px;
+      margin-bottom: 10px;
+    }
+    .btn-back {
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); width: 44px; height: 44px;
+      border-radius: 13px; font-size: 1.3rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .trace-char-badge {
+      font-size: 2rem; font-weight: 900; line-height: 1;
+      background: linear-gradient(135deg,var(--primary),var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .stroke-counter {
+      margin-left: auto;
+      background: var(--surface); border-radius: 11px;
+      padding: 6px 12px; font-size: .78rem; color: var(--muted);
+    }
+    .stroke-counter b { color: var(--primary); }
+
+    #trace-canvas {
+      border-radius: 20px; touch-action: none; display: block;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    }
+    .progress-wrap {
+      width: 100%; height: 7px;
+      background: rgba(255,255,255,.1); border-radius: 99px;
+      margin-top: 11px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg,var(--primary),var(--success));
+      border-radius: 99px;
+      transition: width .45s cubic-bezier(.4,0,.2,1);
+    }
+    .trace-hint {
+      margin-top: 9px; font-size: .84rem; color: var(--muted);
+      text-align: center; min-height: 1.35em;
+      transition: color .25s;
+    }
+    .trace-hint.err  { color: var(--danger); }
+    .trace-hint.good { color: var(--success); }
+    .btn-retry {
+      margin-top: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 13px;
+      padding: 8px 22px; font-size: .84rem; cursor: pointer;
+    }
+
+    /* ── RESULT ───────────────────────────────────────── */
+    #screen-result { justify-content: center; gap: 4px; text-align: center; }
+    .result-anim {
+      font-size: 4.5rem;
+      animation: bounce .65s cubic-bezier(.175,.885,.32,1.4) both;
+    }
+    .result-char {
+      font-size: 5.5rem; font-weight: 900; line-height: 1;
+      background: linear-gradient(135deg,var(--primary),var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: bounce .65s .08s cubic-bezier(.175,.885,.32,1.4) both;
+    }
+    .result-title { font-size: 1.55rem; font-weight: 800; color: var(--accent); margin-top: 12px; }
+    .result-sub   { font-size: .88rem; color: var(--muted); margin-bottom: 22px; }
+    .stars-row    { display: flex; gap: 10px; margin: 6px 0 22px; }
+    .star-icon    {
+      font-size: 2.3rem;
+      animation: starPop .45s cubic-bezier(.175,.885,.32,1.4) both;
+    }
+    .star-icon:nth-child(2) { animation-delay: .1s; }
+    .star-icon:nth-child(3) { animation-delay: .2s; }
+    .btn-play {
+      background: linear-gradient(135deg,#059669,#34d399);
+      border: none; color: #fff; border-radius: 22px;
+      padding: 15px 44px; font-size: 1.1rem; font-weight: 700;
+      cursor: pointer; box-shadow: 0 4px 22px rgba(52,211,153,.38);
+      transition: transform .1s;
+    }
+    .btn-play:active { transform: scale(.95); }
+    .btn-menu {
+      margin-top: 11px; background: none;
+      border: 1px solid var(--border);
+      color: var(--muted); border-radius: 14px;
+      padding: 9px 26px; font-size: .88rem; cursor: pointer;
+    }
+
+    /* ── MINI-GAME ────────────────────────────────────── */
+    .game-top {
+      width: 100%; display: flex; align-items: center;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .stat-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 13px; padding: 7px 14px;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .stat-lbl { font-size: .62rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+    .stat-val { font-size: 1.4rem; font-weight: 900; color: var(--accent); line-height: 1.1; }
+    .stat-box.timer .stat-val { color: var(--success); }
+    .stat-box.timer.urgent .stat-val { color: var(--danger); }
+    #game-canvas {
+      border-radius: 20px; touch-action: none; display: block;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    }
+    .game-wrap { position: relative; width: 100%; }
+    .game-overlay {
+      position: absolute; inset: 0; border-radius: 20px;
+      background: rgba(15,12,41,.88); backdrop-filter: blur(6px);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      transition: opacity .3s;
+    }
+    .game-overlay.hidden { opacity: 0; pointer-events: none; }
+    .over-title { font-size: 2rem; font-weight: 900; color: var(--accent); }
+    .over-score { font-size: 1.1rem; color: var(--muted); }
+    .btn-again {
+      background: linear-gradient(135deg,#6366f1,#8b5cf6);
+      border: none; color: #fff; border-radius: 18px;
+      padding: 13px 36px; font-size: 1rem; font-weight: 700; cursor: pointer;
+    }
+    .game-hint { margin-top: 9px; font-size: .82rem; color: var(--muted); text-align: center; }
+
+    /* ── ANIMATIONS ───────────────────────────────────── */
+    @keyframes bounce {
+      from { transform: scale(0) rotate(-15deg); opacity: 0; }
+      to   { transform: scale(1) rotate(0deg);   opacity: 1; }
+    }
+    @keyframes starPop {
+      from { transform: scale(0); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+    @keyframes pulse {
+      0%,100% { transform: scale(1);   opacity: 1; }
+      50%      { transform: scale(1.3); opacity: .6; }
+    }
+    .pulse { animation: pulse 1s ease-in-out infinite; }
+
+    /* ── BANNIÈRE D'INSTALLATION PWA ─────────────────── */
+    #install-banner {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(135deg,#302b63,#0f0c29);
+      border-top: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex; align-items: center; gap: 12px;
+      z-index: 1000;
+      animation: slideUp .35s cubic-bezier(.4,0,.2,1);
+      max-width: 480px; margin: 0 auto;
+    }
+    #install-banner.hidden { display: none; }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to   { transform: translateY(0); }
+    }
+    .install-icon { font-size: 2rem; flex-shrink: 0; }
+    .install-text { flex: 1; font-size: .82rem; color: var(--muted); line-height: 1.35; }
+    .install-text b { color: var(--text); display: block; margin-bottom: 1px; }
+    .btn-install {
+      background: linear-gradient(135deg,var(--primary),#7c3aed);
+      border: none; color: #fff;
+      border-radius: 14px; padding: 9px 16px;
+      font-size: .82rem; font-weight: 700; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .btn-dismiss {
+      background: none; border: none; color: var(--muted);
+      font-size: 1.2rem; cursor: pointer; padding: 4px;
+      flex-shrink: 0;
+    }
+
+    /* iOS : guide "Ajouter à l'écran" (affiché manuellement) */
+    #ios-hint {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(135deg,#302b63,#0f0c29);
+      border-top: 1px solid var(--border);
+      padding: 16px; text-align: center;
+      z-index: 1000; max-width: 480px; margin: 0 auto;
+    }
+    #ios-hint.hidden { display: none; }
+    #ios-hint p { font-size: .84rem; color: var(--muted); line-height: 1.5; }
+    #ios-hint p b { color: var(--text); }
+    #ios-hint .arrow { font-size: 1.5rem; }
+    .btn-ios-close {
+      margin-top: 10px; background: var(--surface);
+      border: 1px solid var(--border); color: var(--muted);
+      border-radius: 12px; padding: 7px 20px;
+      font-size: .82rem; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══ MENU ══════════════════════════════════════════ -->
+  <section class="screen visible" id="screen-menu">
+    <div class="menu-logo">✏️</div>
+    <div class="menu-title">LettreMagique</div>
+    <div class="menu-sub">Apprends à écrire les lettres et les chiffres !</div>
+    <div class="section-lbl">Lettres</div>
+    <div class="char-grid" id="grid-letters"></div>
+    <div class="section-lbl">Chiffres</div>
+    <div class="char-grid" id="grid-digits"></div>
+  </section>
+
+  <!-- ══ TRACE ═════════════════════════════════════════ -->
+  <section class="screen hidden" id="screen-trace">
+    <div class="trace-top">
+      <button class="btn-back" id="btn-back-trace">←</button>
+      <div class="trace-char-badge" id="trace-badge">A</div>
+      <div class="stroke-counter" id="stroke-counter">Trait <b>1</b> / 3</div>
+    </div>
+    <canvas id="trace-canvas"></canvas>
+    <div class="progress-wrap"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    <div class="trace-hint" id="trace-hint">Commence au point brillant ✨</div>
+    <button class="btn-retry" id="btn-retry">🔄 Recommencer ce trait</button>
+  </section>
+
+  <!-- ══ RESULT ════════════════════════════════════════ -->
+  <section class="screen hidden" id="screen-result">
+    <div class="result-anim">🎉</div>
+    <div class="result-char" id="result-char">A</div>
+    <div class="result-title">Bravo !</div>
+    <div class="result-sub" id="result-sub">Tu as bien écrit le A !</div>
+    <div class="stars-row">
+      <div class="star-icon">⭐</div>
+      <div class="star-icon">⭐</div>
+      <div class="star-icon">⭐</div>
+    </div>
+    <button class="btn-play" id="btn-play-game">🎮 Jouer au mini-jeu !</button>
+    <button class="btn-menu" id="btn-result-menu">← Retour au menu</button>
+  </section>
+
+  <!-- ══ MINI-GAME ══════════════════════════════════════ -->
+  <section class="screen hidden" id="screen-game">
+    <div class="game-top">
+      <button class="btn-back" id="btn-back-game">←</button>
+      <div class="stat-box">
+        <div class="stat-lbl">💥 Bulles</div>
+        <div class="stat-val" id="game-score">0</div>
+      </div>
+      <div class="stat-box timer" id="timer-box">
+        <div class="stat-lbl">⏱ Temps</div>
+        <div class="stat-val" id="game-timer">30</div>
+      </div>
+    </div>
+    <div class="game-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div class="game-overlay hidden" id="game-overlay">
+        <div class="over-title">⭐ Terminé !</div>
+        <div class="over-score" id="over-score">Tu as éclaté 0 bulles !</div>
+        <button class="btn-again" id="btn-play-again">🔄 Rejouer</button>
+        <button class="btn-menu" id="btn-game-menu" style="margin:0">← Menu</button>
+      </div>
+    </div>
+    <div class="game-hint">Touche les bulles pour les éclater ! 🫧</div>
+  </section>
+
+</div><!-- #app -->
+
+<!-- Bannière installation Android/Chrome -->
+<div id="install-banner" class="hidden">
+  <div class="install-icon">✏️</div>
+  <div class="install-text">
+    <b>Installer LettreMagique</b>
+    Joue hors-ligne, sans navigateur !
+  </div>
+  <button class="btn-install" id="btn-install">Installer</button>
+  <button class="btn-dismiss" id="btn-dismiss" aria-label="Fermer">✕</button>
+</div>
+
+<!-- Guide "Ajouter à l'écran d'accueil" pour iOS -->
+<div id="ios-hint" class="hidden">
+  <p>
+    Pour installer le jeu sur iPhone ou iPad :<br>
+    Appuie sur <b>Partager</b> <span class="arrow">⎙</span>
+    puis <b>« Sur l'écran d'accueil »</b> 🏠
+  </p>
+  <button class="btn-ios-close" id="btn-ios-close">Compris !</button>
+</div>
+
+<script>
+"use strict";
+/* ========================================================
+   GEOMETRY HELPERS
+   ======================================================== */
+const TAU = Math.PI * 2;
+
+function arcPts(cx, cy, r, a0, a1, n = 22) {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + (a1 - a0) * i / n;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+}
+function cubicPts(x0, y0, cx1, cy1, cx2, cy2, x1, y1, n = 20) {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n, m = 1 - t;
+    return [
+      m**3*x0 + 3*m**2*t*cx1 + 3*m*t**2*cx2 + t**3*x1,
+      m**3*y0 + 3*m**2*t*cy1 + 3*m*t**2*cy2 + t**3*y1
+    ];
+  });
+}
+function ptSegDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, lenSq = dx*dx + dy*dy;
+  if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px-ax)*dx + (py-ay)*dy) / lenSq));
+  return Math.hypot(px - (ax + t*dx), py - (ay + t*dy));
+}
+function ptPolyDist(px, py, pts) {
+  let d = Infinity;
+  for (let i = 0; i < pts.length - 1; i++)
+    d = Math.min(d, ptSegDist(px, py, pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1]));
+  return d;
+}
+
+/* ========================================================
+   CHARACTER STROKE DATA  (100 × 100 grid)
+   Each stroke: { pts: [[x,y], ...] }
+   ======================================================== */
+const CHARS = {};
+const PI = Math.PI;
+
+// ── LETTRES ──────────────────────────────────────────────
+CHARS['A'] = [
+  { pts: [[22,82],[50,12]] },
+  { pts: [[50,12],[78,82]] },
+  { pts: [[31,54],[69,54]] }
+];
+CHARS['B'] = [
+  { pts: [[25,12],[25,82]] },
+  { pts: [[25,12],[55,12],[64,20],[64,34],[55,47],[25,47]] },
+  { pts: [[25,47],[58,47],[68,57],[68,71],[58,82],[25,82]] }
+];
+CHARS['C'] = [
+  { pts: arcPts(50,48,30, -PI*0.2, PI*1.2) }
+];
+CHARS['D'] = [
+  { pts: [[25,12],[25,82]] },
+  { pts: [[25,12], ...arcPts(25,47,35, -PI/2, PI/2).slice(1)] }
+];
+CHARS['E'] = [
+  { pts: [[25,12],[25,82]] },
+  { pts: [[25,12],[72,12]] },
+  { pts: [[25,47],[62,47]] },
+  { pts: [[25,82],[72,82]] }
+];
+CHARS['F'] = [
+  { pts: [[25,12],[25,82]] },
+  { pts: [[25,12],[72,12]] },
+  { pts: [[25,47],[62,47]] }
+];
+CHARS['G'] = [
+  { pts: arcPts(50,47,30, -PI*0.15, PI*1.15) },
+  { pts: [[50,47],[72,47]] }
+];
+CHARS['H'] = [
+  { pts: [[25,12],[25,82]] },
+  { pts: [[75,12],[75,82]] },
+  { pts: [[25,47],[75,47]] }
+];
+CHARS['I'] = [
+  { pts: [[50,12],[50,82]] }
+];
+CHARS['J'] = [
+  { pts: [[60,12],[60,65], ...cubicPts(60,65,60,84,36,84,36,68).slice(1)] }
+];
+CHARS['K'] = [
+  { pts: [[25,12],[25,82]] },
+  { pts: [[75,12],[25,47]] },
+  { pts: [[25,47],[75,82]] }
+];
+CHARS['L'] = [
+  { pts: [[25,12],[25,82]] },
+  { pts: [[25,82],[72,82]] }
+];
+CHARS['M'] = [
+  { pts: [[18,82],[18,12]] },
+  { pts: [[18,12],[50,55]] },
+  { pts: [[50,55],[82,12]] },
+  { pts: [[82,12],[82,82]] }
+];
+CHARS['N'] = [
+  { pts: [[22,82],[22,12]] },
+  { pts: [[22,12],[78,82]] },
+  { pts: [[78,82],[78,12]] }
+];
+CHARS['O'] = [
+  { pts: arcPts(50,47,32, -PI/2, PI*1.5) }
+];
+CHARS['P'] = [
+  { pts: [[25,12],[25,82]] },
+  { pts: [[25,12],[52,12],[65,22],[65,37],[52,47],[25,47]] }
+];
+CHARS['Q'] = [
+  { pts: arcPts(50,45,30, -PI/2, PI*1.5) },
+  { pts: [[62,62],[78,78]] }
+];
+CHARS['R'] = [
+  { pts: [[25,12],[25,82]] },
+  { pts: [[25,12],[52,12],[65,22],[65,37],[52,47],[25,47]] },
+  { pts: [[25,47],[75,82]] }
+];
+CHARS['S'] = [
+  { pts: cubicPts(68,22, 68,6, 28,6, 28,47) },
+  { pts: cubicPts(28,47, 28,90, 72,90, 72,73) }
+];
+CHARS['T'] = [
+  { pts: [[18,12],[82,12]] },
+  { pts: [[50,12],[50,82]] }
+];
+CHARS['U'] = [
+  { pts: [[25,12],[25,65], ...cubicPts(25,65,25,85,75,85,75,65).slice(1)] },
+  { pts: [[75,65],[75,12]] }
+];
+CHARS['V'] = [
+  { pts: [[22,12],[50,82]] },
+  { pts: [[50,82],[78,12]] }
+];
+CHARS['W'] = [
+  { pts: [[12,12],[30,82]] },
+  { pts: [[30,82],[50,42]] },
+  { pts: [[50,42],[70,82]] },
+  { pts: [[70,82],[88,12]] }
+];
+CHARS['X'] = [
+  { pts: [[22,12],[78,82]] },
+  { pts: [[78,12],[22,82]] }
+];
+CHARS['Y'] = [
+  { pts: [[22,12],[50,50]] },
+  { pts: [[78,12],[50,50]] },
+  { pts: [[50,50],[50,82]] }
+];
+CHARS['Z'] = [
+  { pts: [[22,12],[78,12]] },
+  { pts: [[78,12],[22,82]] },
+  { pts: [[22,82],[78,82]] }
+];
+
+// ── CHIFFRES ─────────────────────────────────────────────
+CHARS['0'] = [
+  { pts: arcPts(50,47,32, -PI/2, PI*1.5) }
+];
+CHARS['1'] = [
+  { pts: [[40,22],[55,12]] },
+  { pts: [[55,12],[55,82]] }
+];
+CHARS['2'] = [
+  { pts: [...cubicPts(28,32, 28,8, 72,8, 72,37), ...cubicPts(72,37,72,54,28,68,28,82).slice(1)] },
+  { pts: [[28,82],[72,82]] }
+];
+CHARS['3'] = [
+  { pts: arcPts(50,37,24, -PI*0.85, PI*0.85) },
+  { pts: arcPts(50,65,24, -PI*0.85, PI*0.85) }
+];
+CHARS['4'] = [
+  { pts: [[62,12],[22,62]] },
+  { pts: [[22,62],[78,62]] },
+  { pts: [[64,12],[64,82]] }
+];
+CHARS['5'] = [
+  { pts: [[68,15],[28,15]] },
+  { pts: [[28,15],[28,50]] },
+  { pts: arcPts(50,65,24, -PI*0.85, PI*0.85) }
+];
+CHARS['6'] = [
+  { pts: [...cubicPts(65,12, 28,5, 18,35, 22,66), ...arcPts(50,68,28, PI,-PI/2).slice(1)] }
+];
+CHARS['7'] = [
+  { pts: [[22,12],[78,12]] },
+  { pts: [[78,12],[38,82]] }
+];
+CHARS['8'] = [
+  { pts: arcPts(50,35,22, -PI/2, PI*1.5) },
+  { pts: arcPts(50,65,26, -PI/2, PI*1.5) }
+];
+CHARS['9'] = [
+  { pts: arcPts(50,35,25, -PI/2, PI*1.5) },
+  { pts: [[75,35],[72,82]] }
+];
+
+/* ========================================================
+   AUDIO (Web Audio API — sons synthétiques)
+   ======================================================== */
+const Audio = {
+  _ctx: null,
+  _init() {
+    if (!this._ctx)
+      this._ctx = new (window.AudioContext || window.webkitAudioContext)();
+  },
+  _beep(freq, dur, type = 'sine', vol = 0.25) {
+    try {
+      this._init();
+      const ctx = this._ctx;
+      const osc = ctx.createOscillator();
+      const g   = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      g.gain.setValueAtTime(vol, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + dur);
+    } catch(e) {}
+  },
+  strokeOk() {
+    this._beep(523, .12); setTimeout(() => this._beep(784,.15), 110);
+  },
+  complete() {
+    [440,554,659,880].forEach((f,i) => setTimeout(() => this._beep(f,.2),i*90));
+  },
+  error() {
+    this._beep(220,.25,'sawtooth',.12);
+  },
+  pop(i=0) {
+    const f = 600 + i*30;
+    this._beep(f,.04); setTimeout(() => this._beep(f*1.5,.04), 35);
+  }
+};
+
+/* ========================================================
+   ÉTAT DE L'APPLICATION
+   ======================================================== */
+const state = {
+  currentChar: 'A',
+  completed: new Set(JSON.parse(localStorage.getItem('lm_done') || '[]')),
+  trace: {
+    strokeIdx: 0,
+    drawing: false,
+    drawnPts: [],        // points en espace canvas
+    inkTrails: [],       // [{pts, color}] pour chaque trait réussi
+    pulseT: 0,           // animation du point de départ
+    failed: false
+  },
+  game: {
+    score: 0,
+    timeLeft: 30,
+    bubbles: [],
+    pops: [],            // animations d'éclatement
+    running: false,
+    raf: null,
+    timerInterval: null
+  }
+};
+
+function saveCompleted() {
+  localStorage.setItem('lm_done', JSON.stringify([...state.completed]));
+}
+
+/* ========================================================
+   SCREEN MANAGER
+   ======================================================== */
+const Screens = {
+  _all: ['menu','trace','result','game'],
+  show(name) {
+    this._all.forEach(id => {
+      const el = document.getElementById('screen-' + id);
+      el.classList.toggle('visible', id === name);
+      el.classList.toggle('hidden',  id !== name);
+    });
+  }
+};
+
+/* ========================================================
+   RENDERER (canvas de tracé)
+   ======================================================== */
+const traceCanvas = document.getElementById('trace-canvas');
+const tctx = traceCanvas.getContext('2d');
+
+function canvasSize() {
+  return Math.min(480, window.innerWidth) - 32;
+}
+function setupTraceCanvas() {
+  const s = canvasSize();
+  traceCanvas.width  = s;
+  traceCanvas.height = s;
+  traceCanvas.style.width  = s + 'px';
+  traceCanvas.style.height = s + 'px';
+}
+
+// Convertit un point de l'espace 100×100 vers le canvas
+function sc(v) { return v * traceCanvas.width / 100; }
+function scPt([x,y]) { return [sc(x), sc(y)]; }
+// Inverse
+function invSc(v) { return v * 100 / traceCanvas.width; }
+
+const STROKE_COLORS = ['#a78bfa','#fbbf24','#34d399','#f87171','#60a5fa','#f472b6'];
+
+function drawPolyline(ctx, pts, scaled = false) {
+  if (pts.length < 2) return;
+  ctx.beginPath();
+  const p0 = scaled ? pts[0] : scPt(pts[0]);
+  ctx.moveTo(p0[0], p0[1]);
+  for (let i = 1; i < pts.length; i++) {
+    const p = scaled ? pts[i] : scPt(pts[i]);
+    ctx.lineTo(p[0], p[1]);
+  }
+  ctx.stroke();
+}
+
+const Renderer = {
+  render() {
+    const ctx = tctx;
+    const w = traceCanvas.width;
+    ctx.clearRect(0, 0, w, w);
+
+    // Fond blanc cassé
+    ctx.fillStyle = '#f8f7ff';
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, w, 20);
+    ctx.fill();
+
+    const char  = CHARS[state.currentChar];
+    const tr    = state.trace;
+    const total = char.length;
+    const si    = tr.strokeIdx;
+
+    // ── 1. Guide fantôme (tous les traits, gris clair) ──
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0,0,0,0.07)';
+    ctx.lineWidth   = sc(8);
+    ctx.lineCap     = 'round'; ctx.lineJoin = 'round';
+    char.forEach(s => drawPolyline(ctx, s.pts));
+    ctx.restore();
+
+    // ── 2. Traits complétés (couleurs) ──
+    tr.inkTrails.forEach(trail => {
+      ctx.save();
+      ctx.strokeStyle = trail.color;
+      ctx.lineWidth   = sc(6.5);
+      ctx.lineCap     = 'round'; ctx.lineJoin = 'round';
+      ctx.shadowColor = trail.color;
+      ctx.shadowBlur  = sc(3);
+      drawPolyline(ctx, trail.pts, true);
+      ctx.restore();
+    });
+
+    // ── 3. Trait actuel en cours ──
+    if (tr.drawnPts.length > 1) {
+      ctx.save();
+      const col = STROKE_COLORS[si % STROKE_COLORS.length];
+      ctx.strokeStyle = col;
+      ctx.lineWidth   = sc(5.5);
+      ctx.lineCap     = 'round'; ctx.lineJoin = 'round';
+      ctx.shadowColor = col; ctx.shadowBlur = sc(4);
+      drawPolyline(ctx, tr.drawnPts, true);
+      ctx.restore();
+    }
+
+    // ── 4. Indicateur de départ (trait courant) ──
+    if (si < total) {
+      const startPt = scPt(char[si].pts[0]);
+      const endPt   = scPt(char[si].pts[char[si].pts.length - 1]);
+      const pulse   = 0.5 + 0.5 * Math.sin(tr.pulseT * 4);
+      const col     = STROKE_COLORS[si % STROKE_COLORS.length];
+
+      // Halo pulsant
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(startPt[0], startPt[1], sc(6 + 4*pulse), 0, TAU);
+      ctx.fillStyle = col.replace(/[^,]+\)/, `${0.15 + 0.1*pulse})`).replace('#','rgba(').replace(/([0-9a-f]{2})/gi,(_,h)=>parseInt(h,16)+',');
+      // Simplifié : utiliser une couleur rgba directe
+      ctx.fillStyle = `rgba(167,139,250,${0.18 + 0.12*pulse})`;
+      ctx.fill();
+      ctx.restore();
+
+      // Cercle solide
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(startPt[0], startPt[1], sc(4.5), 0, TAU);
+      ctx.fillStyle = col;
+      ctx.shadowColor = col; ctx.shadowBlur = sc(6);
+      ctx.fill();
+      ctx.restore();
+
+      // Numéro du trait
+      ctx.save();
+      ctx.font = `bold ${sc(3.5)}px system-ui`;
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(si + 1, startPt[0], startPt[1]);
+      ctx.restore();
+
+      // Flèche de direction (vers le 2e point)
+      if (char[si].pts.length >= 2) {
+        const p1 = scPt(char[si].pts[0]);
+        const p2 = scPt(char[si].pts[Math.min(3, char[si].pts.length-1)]);
+        const angle = Math.atan2(p2[1]-p1[1], p2[0]-p1[0]);
+        const arLen = sc(8);
+        const ax = startPt[0] + Math.cos(angle)*arLen;
+        const ay = startPt[1] + Math.sin(angle)*arLen;
+        ctx.save();
+        ctx.strokeStyle = col; ctx.lineWidth = sc(1.5);
+        ctx.lineCap = 'round'; ctx.globalAlpha = 0.6;
+        ctx.setLineDash([sc(1.5), sc(2)]);
+        ctx.beginPath();
+        ctx.moveTo(startPt[0] + Math.cos(angle)*sc(5.5), startPt[1] + Math.sin(angle)*sc(5.5));
+        ctx.lineTo(ax, ay);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Point d'arrivée (petit)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(endPt[0], endPt[1], sc(2.5), 0, TAU);
+      ctx.fillStyle = 'rgba(167,139,250,0.4)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Animation de réussite du trait (flash vert)
+    if (tr._flashT > 0) {
+      ctx.save();
+      ctx.globalAlpha = tr._flashT * 0.25;
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.roundRect(0,0,w,w,20);
+      ctx.fill();
+      ctx.restore();
+      tr._flashT -= 0.06;
+    }
+  },
+
+  loop(ts) {
+    state.trace.pulseT = ts / 1000;
+    this.render();
+    if (document.getElementById('screen-trace').classList.contains('visible'))
+      requestAnimationFrame(ts => this.loop(ts));
+  }
+};
+
+/* ========================================================
+   TRACE ENGINE
+   ======================================================== */
+const TraceEngine = {
+  START_THRESH:    18,   // unités 100×100 pour démarrer près du début
+  COVERAGE_THRESH: 12,   // distance max pour "couvrir" un waypoint
+  COVERAGE_MIN:    0.62, // fraction minimale de waypoints couverts
+
+  reset() {
+    const tr = state.trace;
+    tr.strokeIdx  = 0;
+    tr.drawing    = false;
+    tr.drawnPts   = [];
+    tr.inkTrails  = [];
+    tr.pulseT     = 0;
+    tr._flashT    = 0;
+    tr.failed     = false;
+    this._updateUI();
+  },
+
+  onDown(cx, cy) {
+    const tr  = state.trace;
+    const si  = tr.strokeIdx;
+    const char = CHARS[state.currentChar];
+    if (si >= char.length) return;
+
+    // Convertir en espace 100×100
+    const sx = invSc(cx), sy = invSc(cy);
+    const startPt = char[si].pts[0];
+    const dist = Math.hypot(sx - startPt[0], sy - startPt[1]);
+
+    if (dist > this.START_THRESH) {
+      this._hint('Commence au point brillant ✨', 'err');
+      Audio.error();
+      return;
+    }
+    tr.drawing  = true;
+    tr.failed   = false;
+    tr.drawnPts = [[cx, cy]];
+    this._hint('Continue… 👆');
+  },
+
+  onMove(cx, cy) {
+    if (!state.trace.drawing) return;
+    state.trace.drawnPts.push([cx, cy]);
+  },
+
+  onUp() {
+    const tr   = state.trace;
+    if (!tr.drawing) return;
+    tr.drawing = false;
+
+    const si    = tr.strokeIdx;
+    const char  = CHARS[state.currentChar];
+    const stroke = char[si];
+
+    // Convertir les points dessinés en espace 100×100
+    const drawn100 = tr.drawnPts.map(([x,y]) => [invSc(x), invSc(y)]);
+
+    // Évaluer la couverture
+    const N = stroke.pts.length;
+    let covered = 0;
+    for (const wp of stroke.pts) {
+      const d = drawn100.reduce((best, p) =>
+        Math.min(best, Math.hypot(p[0]-wp[0], p[1]-wp[1])), Infinity);
+      if (d <= this.COVERAGE_THRESH) covered++;
+    }
+    const ratio = covered / N;
+
+    if (ratio >= this.COVERAGE_MIN) {
+      // Succès
+      const col = STROKE_COLORS[si % STROKE_COLORS.length];
+      tr.inkTrails.push({ pts: [...tr.drawnPts], color: col });
+      tr.drawnPts = [];
+      tr._flashT  = 1;
+      tr.strokeIdx++;
+      Audio.strokeOk();
+
+      if (tr.strokeIdx >= char.length) {
+        // Personnage terminé !
+        setTimeout(() => this._charComplete(), 400);
+      } else {
+        this._updateUI();
+        this._hint(`Super ! Trait ${tr.strokeIdx + 1} maintenant 👉`, 'good');
+      }
+    } else {
+      // Échec
+      tr.drawnPts = [];
+      tr.failed   = true;
+      Audio.error();
+      const pct = Math.round(ratio * 100);
+      this._hint(`Essaie encore… (${pct}% du trait) 😅`, 'err');
+    }
+  },
+
+  _charComplete() {
+    const ch = state.currentChar;
+    state.completed.add(ch);
+    saveCompleted();
+    Audio.complete();
+    document.getElementById('result-char').textContent = ch;
+    document.getElementById('result-sub').textContent  =
+      `Tu as bien écrit le ${ch} !`;
+    Screens.show('result');
+  },
+
+  _updateUI() {
+    const si    = state.trace.strokeIdx;
+    const total = CHARS[state.currentChar].length;
+    document.getElementById('stroke-counter').innerHTML =
+      `Trait <b>${si + 1}</b> / ${total}`;
+    const pct = (si / total) * 100;
+    document.getElementById('progress-fill').style.width = pct + '%';
+    this._hint(`Commence au point brillant ✨`);
+  },
+
+  _hint(msg, cls = '') {
+    const el = document.getElementById('trace-hint');
+    el.textContent = msg;
+    el.className   = 'trace-hint ' + cls;
+  }
+};
+
+/* ========================================================
+   MINI-JEU — Bubble Pop
+   ======================================================== */
+const gameCanvas = document.getElementById('game-canvas');
+const gctx = gameCanvas.getContext('2d');
+
+function setupGameCanvas() {
+  const s = canvasSize();
+  gameCanvas.width  = s;
+  gameCanvas.height = s;
+  gameCanvas.style.width  = s + 'px';
+  gameCanvas.style.height = s + 'px';
+}
+
+const BUBBLE_COLORS = [
+  ['#f87171','#fca5a5'], ['#fb923c','#fdba74'],
+  ['#fbbf24','#fde68a'], ['#34d399','#6ee7b7'],
+  ['#60a5fa','#93c5fd'], ['#a78bfa','#c4b5fd'],
+  ['#f472b6','#f9a8d4'],
+];
+
+const MiniGame = {
+  _spawnInterval: null,
+
+  start() {
+    const g = state.game;
+    g.score    = 0;
+    g.timeLeft = 30;
+    g.bubbles  = [];
+    g.pops     = [];
+    g.running  = true;
+    document.getElementById('game-score').textContent = '0';
+    document.getElementById('game-timer').textContent = '30';
+    document.getElementById('game-overlay').classList.add('hidden');
+    document.getElementById('timer-box').classList.remove('urgent');
+
+    // Timer 1 s
+    clearInterval(g.timerInterval);
+    g.timerInterval = setInterval(() => {
+      if (!g.running) return;
+      g.timeLeft--;
+      document.getElementById('game-timer').textContent = g.timeLeft;
+      if (g.timeLeft <= 5)
+        document.getElementById('timer-box').classList.add('urgent');
+      if (g.timeLeft <= 0) this.end();
+    }, 1000);
+
+    // Spawn bulles
+    clearInterval(this._spawnInterval);
+    this._spawnInterval = setInterval(() => {
+      if (!g.running) return;
+      if (g.bubbles.length < 12) this._spawnBubble();
+    }, 900);
+    // Spawn initial rapide
+    for (let i = 0; i < 4; i++) setTimeout(() => this._spawnBubble(), i*150);
+
+    cancelAnimationFrame(g.raf);
+    g.raf = requestAnimationFrame(ts => this._loop(ts));
+  },
+
+  end() {
+    const g = state.game;
+    g.running = false;
+    clearInterval(g.timerInterval);
+    clearInterval(this._spawnInterval);
+    document.getElementById('over-score').textContent =
+      `Tu as éclaté ${g.score} bulle${g.score>1?'s':''} ! 🎉`;
+    document.getElementById('game-overlay').classList.remove('hidden');
+  },
+
+  _spawnBubble() {
+    const w = gameCanvas.width;
+    const r = w * (0.055 + Math.random() * 0.07);
+    const [c1,c2] = BUBBLE_COLORS[Math.floor(Math.random()*BUBBLE_COLORS.length)];
+    state.game.bubbles.push({
+      x: r + Math.random() * (w - 2*r),
+      y: w + r,
+      r,
+      vx: (Math.random() - 0.5) * w * 0.006,
+      vy: -(w * (0.005 + Math.random()*0.004)),
+      c1, c2,
+      wobble: Math.random() * TAU,
+      popping: false,
+      popT: 0,
+      opacity: 1
+    });
+  },
+
+  _loop(ts) {
+    const g = state.game;
+    if (!g.running && g.pops.length === 0 && document.getElementById('screen-game').classList.contains('visible')) {
+      cancelAnimationFrame(g.raf);
+      return;
+    }
+    g.raf = requestAnimationFrame(nts => this._loop(nts));
+    this._update();
+    this._draw(ts);
+  },
+
+  _update() {
+    const g  = state.game;
+    const w  = gameCanvas.width;
+    // Mettre à jour bulles
+    g.bubbles = g.bubbles.filter(b => {
+      if (b.popping) {
+        b.popT += 0.08;
+        b.opacity = Math.max(0, 1 - b.popT * 1.2);
+        return b.opacity > 0;
+      }
+      b.wobble += 0.04;
+      b.x += b.vx + Math.sin(b.wobble) * 0.4;
+      b.y += b.vy;
+      return b.y + b.r > -10; // supprimer si hors écran
+    });
+    // Mettre à jour pops (particules)
+    g.pops = g.pops.filter(p => {
+      p.t += 0.05;
+      return p.t < 1;
+    });
+  },
+
+  _draw(ts) {
+    const g = state.game;
+    const w = gameCanvas.width;
+    gctx.clearRect(0, 0, w, w);
+
+    // Fond
+    gctx.fillStyle = '#1e1b4b';
+    gctx.beginPath();
+    gctx.roundRect(0, 0, w, w, 20);
+    gctx.fill();
+
+    // Fond étoilé (points aléatoires statiques)
+    if (!this._stars) {
+      this._stars = Array.from({length:40}, () => ({
+        x: Math.random()*w, y: Math.random()*w, r: Math.random()*1.5+0.5
+      }));
+    }
+    gctx.fillStyle = 'rgba(255,255,255,0.4)';
+    this._stars.forEach(s => {
+      gctx.beginPath(); gctx.arc(s.x, s.y, s.r, 0, TAU); gctx.fill();
+    });
+
+    // Bulles
+    g.bubbles.forEach(b => {
+      gctx.save();
+      gctx.globalAlpha = b.opacity;
+      if (b.popping) {
+        const sc2 = 1 + b.popT * 0.6;
+        gctx.translate(b.x, b.y);
+        gctx.scale(sc2, sc2);
+        gctx.translate(-b.x, -b.y);
+      }
+      // Corps
+      const grad = gctx.createRadialGradient(b.x - b.r*0.3, b.y - b.r*0.3, b.r*0.1, b.x, b.y, b.r);
+      grad.addColorStop(0, b.c2);
+      grad.addColorStop(1, b.c1);
+      gctx.beginPath();
+      gctx.arc(b.x, b.y, b.r, 0, TAU);
+      gctx.fillStyle = grad;
+      gctx.fill();
+      // Reflet
+      gctx.beginPath();
+      gctx.arc(b.x - b.r*0.28, b.y - b.r*0.28, b.r*0.28, 0, TAU);
+      gctx.fillStyle = 'rgba(255,255,255,0.45)';
+      gctx.fill();
+      // Contour
+      gctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      gctx.lineWidth = 1.5;
+      gctx.beginPath(); gctx.arc(b.x, b.y, b.r, 0, TAU); gctx.stroke();
+      gctx.restore();
+    });
+
+    // Particules d'éclatement
+    g.pops.forEach(p => {
+      p.particles.forEach(pt => {
+        gctx.save();
+        gctx.globalAlpha = Math.max(0, 1 - p.t*1.3);
+        gctx.fillStyle = pt.color;
+        const px = pt.x + pt.vx * p.t * 60;
+        const py = pt.y + pt.vy * p.t * 60;
+        gctx.beginPath();
+        gctx.arc(px, py, pt.r * (1 - p.t*0.7), 0, TAU);
+        gctx.fill();
+        gctx.restore();
+      });
+    });
+  },
+
+  onTap(cx, cy) {
+    const g = state.game;
+    if (!g.running) return;
+    // Chercher la bulle touchée (la plus proche / la plus grande en priorité)
+    let hit = null, bestScore = -1;
+    for (const b of g.bubbles) {
+      if (b.popping) continue;
+      const d = Math.hypot(cx - b.x, cy - b.y);
+      if (d < b.r * 1.2) {
+        const sc2 = b.r / d;
+        if (sc2 > bestScore) { bestScore = sc2; hit = b; }
+      }
+    }
+    if (!hit) return;
+    hit.popping = true;
+    g.score++;
+    document.getElementById('game-score').textContent = g.score;
+    Audio.pop(g.score);
+    // Particules
+    const particles = Array.from({length:10}, () => {
+      const angle = Math.random() * TAU;
+      return {
+        x: hit.x, y: hit.y,
+        vx: Math.cos(angle), vy: Math.sin(angle),
+        r: hit.r * (0.1 + Math.random()*0.15),
+        color: Math.random() > 0.5 ? hit.c1 : hit.c2
+      };
+    });
+    g.pops.push({ t: 0, particles });
+  }
+};
+
+/* ========================================================
+   CONSTRUCTION DU MENU
+   ======================================================== */
+function buildMenu() {
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const digits  = '0123456789';
+  const gl = document.getElementById('grid-letters');
+  const gd = document.getElementById('grid-digits');
+  gl.innerHTML = ''; gd.innerHTML = '';
+
+  letters.split('').forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'char-btn letter' + (state.completed.has(ch) ? ' done' : '');
+    btn.textContent = ch;
+    btn.addEventListener('pointerdown', () => startTrace(ch));
+    gl.appendChild(btn);
+  });
+  digits.split('').forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'char-btn digit' + (state.completed.has(ch) ? ' done' : '');
+    btn.textContent = ch;
+    btn.addEventListener('pointerdown', () => startTrace(ch));
+    gd.appendChild(btn);
+  });
+}
+
+/* ========================================================
+   NAVIGATION
+   ======================================================== */
+function startTrace(ch) {
+  state.currentChar = ch;
+  document.getElementById('trace-badge').textContent = ch;
+  setupTraceCanvas();
+  TraceEngine.reset();
+  Screens.show('trace');
+  state.trace._flashT = 0;
+  requestAnimationFrame(ts => Renderer.loop(ts));
+}
+
+function goMenu() {
+  buildMenu();
+  Screens.show('menu');
+  MiniGame._stars = null; // reset étoiles mini-jeu
+}
+
+/* ========================================================
+   ÉVÉNEMENTS — CANVAS DE TRACÉ
+   ======================================================== */
+function getCanvasPos(e) {
+  const rect = traceCanvas.getBoundingClientRect();
+  const touch = e.touches ? e.touches[0] : e;
+  return [touch.clientX - rect.left, touch.clientY - rect.top];
+}
+
+traceCanvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const [x,y] = getCanvasPos(e);
+  TraceEngine.onDown(x, y);
+});
+traceCanvas.addEventListener('pointermove', e => {
+  e.preventDefault();
+  if (state.trace.drawing) TraceEngine.onMove(...getCanvasPos(e));
+});
+traceCanvas.addEventListener('pointerup',   e => { e.preventDefault(); TraceEngine.onUp(); });
+traceCanvas.addEventListener('pointercancel', e => { state.trace.drawing = false; });
+
+/* ========================================================
+   ÉVÉNEMENTS — CANVAS DU JEU
+   ======================================================== */
+function getGamePos(e) {
+  const rect = gameCanvas.getBoundingClientRect();
+  const touch = e.changedTouches ? e.changedTouches[0] : e;
+  return [touch.clientX - rect.left, touch.clientY - rect.top];
+}
+
+gameCanvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  MiniGame.onTap(...getGamePos(e));
+});
+
+/* ========================================================
+   BOUTONS
+   ======================================================== */
+document.getElementById('btn-back-trace').addEventListener('click', goMenu);
+document.getElementById('btn-retry').addEventListener('click', () => {
+  state.trace.drawnPts = [];
+  state.trace.drawing  = false;
+  document.getElementById('trace-hint').textContent   = 'Commence au point brillant ✨';
+  document.getElementById('trace-hint').className     = 'trace-hint';
+});
+
+document.getElementById('btn-play-game').addEventListener('click', () => {
+  setupGameCanvas();
+  Screens.show('game');
+  MiniGame.start();
+});
+document.getElementById('btn-result-menu').addEventListener('click', goMenu);
+document.getElementById('btn-back-game').addEventListener('click', () => {
+  state.game.running = false;
+  clearInterval(state.game.timerInterval);
+  clearInterval(MiniGame._spawnInterval);
+  goMenu();
+});
+document.getElementById('btn-play-again').addEventListener('click', () => {
+  MiniGame._stars = null;
+  MiniGame.start();
+});
+document.getElementById('btn-game-menu').addEventListener('click', () => {
+  state.game.running = false;
+  clearInterval(state.game.timerInterval);
+  clearInterval(MiniGame._spawnInterval);
+  goMenu();
+});
+
+/* ========================================================
+   INIT
+   ======================================================== */
+buildMenu();
+
+/* ========================================================
+   PWA — Service Worker + Installation
+   ======================================================== */
+(function initPWA() {
+
+  // ── 1. Générer l'apple-touch-icon dynamiquement ──────
+  //   iOS Safari l'utilise pour "Ajouter à l'écran d'accueil"
+  try {
+    const ic = document.createElement('canvas');
+    ic.width = ic.height = 512;
+    const cx = ic.getContext('2d');
+    // Fond dégradé
+    const bg = cx.createLinearGradient(0,0,512,512);
+    bg.addColorStop(0,'#0f0c29'); bg.addColorStop(.5,'#302b63'); bg.addColorStop(1,'#24243e');
+    cx.beginPath();
+    const r = 100;
+    cx.moveTo(r,0); cx.lineTo(512-r,0); cx.quadraticCurveTo(512,0,512,r);
+    cx.lineTo(512,512-r); cx.quadraticCurveTo(512,512,512-r,512);
+    cx.lineTo(r,512); cx.quadraticCurveTo(0,512,0,512-r);
+    cx.lineTo(0,r); cx.quadraticCurveTo(0,0,r,0);
+    cx.fillStyle = bg; cx.fill();
+    // Crayon simplifié
+    cx.save(); cx.translate(200,256); cx.rotate(-0.6);
+    // Corps violet
+    const pb = cx.createLinearGradient(0,-150,0,150);
+    pb.addColorStop(0,'#a78bfa'); pb.addColorStop(1,'#7c3aed');
+    cx.fillStyle = pb;
+    cx.fillRect(-30,-140,60,230);
+    // Gomme
+    cx.fillStyle = '#f87171'; cx.fillRect(-30,-170,60,34);
+    // Pointe
+    cx.fillStyle = '#fbbf24';
+    cx.beginPath(); cx.moveTo(-30,90); cx.lineTo(30,90); cx.lineTo(0,145); cx.fill();
+    // Reflet
+    cx.fillStyle = 'rgba(255,255,255,0.18)';
+    cx.fillRect(-24,-135,16,215);
+    cx.restore();
+    // Lettre A
+    cx.font = '900 160px system-ui,sans-serif';
+    cx.fillStyle = '#fbbf24'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
+    cx.fillText('A', 380, 460);
+
+    const link = document.createElement('link');
+    link.rel = 'apple-touch-icon'; link.href = ic.toDataURL('image/png');
+    document.head.appendChild(link);
+  } catch(e) { /* silencieux si canvas non dispo */ }
+
+  // ── 2. Enregistrer le Service Worker ─────────────────
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(reg => console.log('[SW] Enregistré :', reg.scope))
+        .catch(err => console.warn('[SW] Échec :', err));
+    });
+  }
+
+  // ── 3. Bannière d'installation (Android / Chrome) ────
+  let deferredPrompt = null;
+  const banner   = document.getElementById('install-banner');
+  const btnInst  = document.getElementById('btn-install');
+  const btnDism  = document.getElementById('btn-dismiss');
+
+  // Ne plus afficher si déjà installé ou déjà refusé
+  const dismissed = localStorage.getItem('lm_install_dismissed');
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (!dismissed) banner.classList.remove('hidden');
+  });
+
+  btnInst && btnInst.addEventListener('click', async () => {
+    banner.classList.add('hidden');
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') console.log('[PWA] Installée !');
+    deferredPrompt = null;
+  });
+
+  btnDism && btnDism.addEventListener('click', () => {
+    banner.classList.add('hidden');
+    localStorage.setItem('lm_install_dismissed', '1');
+  });
+
+  // ── 4. Guide iOS (Safari) ─────────────────────────────
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isInStandalone = window.navigator.standalone === true;
+  const iosHint   = document.getElementById('ios-hint');
+  const btnIosOk  = document.getElementById('btn-ios-close');
+  const iosDismissed = localStorage.getItem('lm_ios_dismissed');
+
+  if (isIOS && !isInStandalone && !iosDismissed) {
+    // Afficher après 3 s pour ne pas surprendre l'utilisateur au démarrage
+    setTimeout(() => iosHint.classList.remove('hidden'), 3000);
+  }
+  btnIosOk && btnIosOk.addEventListener('click', () => {
+    iosHint.classList.add('hidden');
+    localStorage.setItem('lm_ios_dismissed', '1');
+  });
+
+})();
+</script>
+</body>
+</html>
