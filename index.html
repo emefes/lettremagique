@@ -281,6 +281,24 @@
       border-radius: 12px; padding: 7px 20px;
       font-size: .82rem; cursor: pointer;
     }
+
+    /* ── MODE TABS ────────────────────────────────────── */
+    .mode-tabs {
+      display: flex; gap: 6px; width: 100%; margin-bottom: 12px;
+    }
+    .mode-tab {
+      flex: 1; padding: 9px 4px; border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted);
+      font-size: .75rem; font-weight: 600; cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .mode-tab.active {
+      background: linear-gradient(135deg,#6366f1,#8b5cf6);
+      border-color: transparent; color: #fff;
+    }
+    .star-icon.dim { filter: grayscale(1); opacity: 0.28; }
+    .result-feedback { font-size: .9rem; color: var(--muted); margin-bottom: 10px; }
   </style>
 </head>
 <body>
@@ -291,10 +309,12 @@
     <div class="menu-logo">✏️</div>
     <div class="menu-title">LettreMagique</div>
     <div class="menu-sub">Apprends à écrire les lettres et les chiffres !</div>
-    <div class="section-lbl">Lettres</div>
-    <div class="char-grid" id="grid-letters"></div>
-    <div class="section-lbl">Chiffres</div>
-    <div class="char-grid" id="grid-digits"></div>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="upper">Majuscules</button>
+      <button class="mode-tab"        data-mode="lower">Minuscules</button>
+      <button class="mode-tab"        data-mode="cursive">Cursif ✒️</button>
+    </div>
+    <div class="char-grid" id="char-grid"></div>
   </section>
 
   <!-- ══ TRACE ═════════════════════════════════════════ -->
@@ -316,11 +336,12 @@
     <div class="result-char" id="result-char">A</div>
     <div class="result-title">Bravo !</div>
     <div class="result-sub" id="result-sub">Tu as bien écrit le A !</div>
-    <div class="stars-row">
+    <div class="stars-row" id="stars-row">
       <div class="star-icon">⭐</div>
       <div class="star-icon">⭐</div>
       <div class="star-icon">⭐</div>
     </div>
+    <div class="result-feedback" id="result-feedback"></div>
     <button class="btn-play" id="btn-play-game">🎮 Jouer au mini-jeu !</button>
     <button class="btn-menu" id="btn-result-menu">← Retour au menu</button>
   </section>
@@ -469,15 +490,15 @@ CHARS['L'] = [
   { pts: [[25,82],[72,82]] }
 ];
 CHARS['M'] = [
-  { pts: [[18,82],[18,12]] },
+  { pts: [[18,12],[18,82]] },
   { pts: [[18,12],[50,55]] },
   { pts: [[50,55],[82,12]] },
   { pts: [[82,12],[82,82]] }
 ];
 CHARS['N'] = [
-  { pts: [[22,82],[22,12]] },
+  { pts: [[22,12],[22,82]] },
   { pts: [[22,12],[78,82]] },
-  { pts: [[78,82],[78,12]] }
+  { pts: [[78,12],[78,82]] }
 ];
 CHARS['O'] = [
   { pts: arcPts(50,47,32, -PI/2, PI*1.5) }
@@ -575,6 +596,230 @@ CHARS['9'] = [
 ];
 
 /* ========================================================
+   MINUSCULES — print lowercase (100×100)
+   x-height y=32–74, ascender y=12, descender y=88
+   ======================================================== */
+const CHARS_LOWER = {};
+CHARS_LOWER['a'] = [
+  { pts: arcPts(50,53,21, -PI/2, PI*1.5) },
+  { pts: [[71,32],[71,74]] }
+];
+CHARS_LOWER['b'] = [
+  { pts: [[27,12],[27,74]] },
+  { pts: cubicPts(27,32, 73,28, 73,78, 27,74) }
+];
+CHARS_LOWER['c'] = [
+  { pts: arcPts(50,53,21, -PI*0.15, PI*1.15) }
+];
+CHARS_LOWER['d'] = [
+  { pts: arcPts(50,53,21, -PI/2, PI*1.5) },
+  { pts: [[73,12],[73,74]] }
+];
+CHARS_LOWER['e'] = [
+  { pts: [[71,53],[29,53], ...arcPts(50,53,21, PI, -PI*0.1).slice(1)] }
+];
+CHARS_LOWER['f'] = [
+  { pts: cubicPts(60,20, 60,8, 27,8, 27,74) },
+  { pts: [[18,38],[54,38]] }
+];
+CHARS_LOWER['g'] = [
+  { pts: arcPts(50,48,21, -PI/2, PI*1.5) },
+  { pts: [[71,32],[71,68], ...cubicPts(71,68, 71,88, 29,88, 29,74).slice(1)] }
+];
+CHARS_LOWER['h'] = [
+  { pts: [[27,12],[27,74]] },
+  { pts: [[27,42],[40,28],[60,28],[73,42],[73,74]] }
+];
+CHARS_LOWER['i'] = [
+  { pts: [[50,20],[50,24]] },
+  { pts: [[50,32],[50,74]] }
+];
+CHARS_LOWER['j'] = [
+  { pts: [[60,20],[60,24]] },
+  { pts: [[60,32],[60,68], ...cubicPts(60,68, 60,84, 26,84, 26,70).slice(1)] }
+];
+CHARS_LOWER['k'] = [
+  { pts: [[27,12],[27,74]] },
+  { pts: [[73,32],[27,53]] },
+  { pts: [[27,53],[73,74]] }
+];
+CHARS_LOWER['l'] = [
+  { pts: [[27,12],[27,74]] }
+];
+CHARS_LOWER['m'] = [
+  { pts: [[22,32],[22,74]] },
+  { pts: [[22,46],[36,28],[50,46],[50,74]] },
+  { pts: [[50,46],[64,28],[78,46],[78,74]] }
+];
+CHARS_LOWER['n'] = [
+  { pts: [[27,32],[27,74]] },
+  { pts: [[27,46],[40,28],[60,28],[73,46],[73,74]] }
+];
+CHARS_LOWER['o'] = [
+  { pts: arcPts(50,53,21, -PI/2, PI*1.5) }
+];
+CHARS_LOWER['p'] = [
+  { pts: [[27,32],[27,88]] },
+  { pts: cubicPts(27,32, 73,28, 73,78, 27,74) }
+];
+CHARS_LOWER['q'] = [
+  { pts: arcPts(50,53,21, -PI/2, PI*1.5) },
+  { pts: [[73,32],[73,88]] }
+];
+CHARS_LOWER['r'] = [
+  { pts: [[27,32],[27,74]] },
+  { pts: [[27,42],[40,28],[58,28],[66,38]] }
+];
+CHARS_LOWER['s'] = [
+  { pts: cubicPts(65,36, 65,22, 28,22, 28,53) },
+  { pts: cubicPts(28,53, 28,84, 72,84, 72,68) }
+];
+CHARS_LOWER['t'] = [
+  { pts: [[50,14],[50,74]] },
+  { pts: [[30,38],[70,38]] }
+];
+CHARS_LOWER['u'] = [
+  { pts: [[27,32],[27,64],[40,76],[60,76],[73,64],[73,74]] }
+];
+CHARS_LOWER['v'] = [
+  { pts: [[27,32],[50,74]] },
+  { pts: [[50,74],[73,32]] }
+];
+CHARS_LOWER['w'] = [
+  { pts: [[20,32],[34,74]] },
+  { pts: [[34,74],[50,46]] },
+  { pts: [[50,46],[66,74]] },
+  { pts: [[66,74],[80,32]] }
+];
+CHARS_LOWER['x'] = [
+  { pts: [[27,32],[73,74]] },
+  { pts: [[73,32],[27,74]] }
+];
+CHARS_LOWER['y'] = [
+  { pts: [[27,32],[50,60]] },
+  { pts: [[73,32],[50,60],[40,80],[26,76]] }
+];
+CHARS_LOWER['z'] = [
+  { pts: [[27,32],[73,32]] },
+  { pts: [[73,32],[27,74]] },
+  { pts: [[27,74],[73,74]] }
+];
+
+/* ========================================================
+   CURSIF — cursive / lettres en attaché (100×100)
+   ======================================================== */
+const CHARS_CURSIVE = {};
+CHARS_CURSIVE['a'] = [{
+  pts: [[30,74],[32,44],[50,30],[70,44],[70,64],[50,74],[32,64],[32,48],[70,48],[70,74]]
+}];
+CHARS_CURSIVE['b'] = [
+  { pts: [[28,12],[28,74]] },
+  { pts: cubicPts(28,36, 74,30, 74,80, 28,74) }
+];
+CHARS_CURSIVE['c'] = [{
+  pts: arcPts(50,53,21, -PI*0.1, PI*1.1)
+}];
+CHARS_CURSIVE['d'] = [
+  { pts: arcPts(50,53,21, -PI/2, PI*1.5) },
+  { pts: [[71,53],[71,12],[71,74]] }
+];
+CHARS_CURSIVE['e'] = [{
+  pts: [[29,53],[71,53],[60,32],[40,32],[28,44],[28,60],[40,74],[60,74],[72,62]]
+}];
+CHARS_CURSIVE['f'] = [
+  { pts: cubicPts(62,18, 62,8, 27,8, 27,80) },
+  { pts: [[18,40],[54,40]] }
+];
+CHARS_CURSIVE['g'] = [
+  { pts: arcPts(50,48,21, -PI/2, PI*1.5) },
+  { pts: [[71,32],[71,70], ...cubicPts(71,70, 71,90, 29,90, 29,74).slice(1)] }
+];
+CHARS_CURSIVE['h'] = [
+  { pts: [[28,12],[28,74]] },
+  { pts: [...cubicPts(28,44, 28,24, 74,24, 74,44), [74,74]] }
+];
+CHARS_CURSIVE['i'] = [
+  { pts: [[50,32],[50,74]] },
+  { pts: [[50,18],[50,24]] }
+];
+CHARS_CURSIVE['j'] = [
+  { pts: [[60,32],[60,70], ...cubicPts(60,70, 60,86, 26,86, 26,70).slice(1)] },
+  { pts: [[60,18],[60,24]] }
+];
+CHARS_CURSIVE['k'] = [
+  { pts: [[28,12],[28,74]] },
+  { pts: cubicPts(70,32, 44,44, 44,56, 70,74) }
+];
+CHARS_CURSIVE['l'] = [{
+  pts: cubicPts(50,12, 46,30, 32,50, 28,74)
+}];
+CHARS_CURSIVE['m'] = [
+  { pts: [[22,32],[22,74]] },
+  { pts: [[22,50],[36,28],[50,50],[50,74]] },
+  { pts: [[50,50],[64,28],[78,50],[78,74]] }
+];
+CHARS_CURSIVE['n'] = [
+  { pts: [[27,32],[27,74]] },
+  { pts: [[27,50],[40,28],[60,28],[73,50],[73,74]] }
+];
+CHARS_CURSIVE['o'] = [{
+  pts: arcPts(50,53,21, -PI/2, PI*1.5)
+}];
+CHARS_CURSIVE['p'] = [
+  { pts: [[27,32],[27,88]] },
+  { pts: cubicPts(27,32, 73,28, 73,78, 27,74) }
+];
+CHARS_CURSIVE['q'] = [
+  { pts: arcPts(50,53,21, -PI/2, PI*1.5) },
+  { pts: [[73,32],[73,88]] }
+];
+CHARS_CURSIVE['r'] = [
+  { pts: [[28,32],[28,74]] },
+  { pts: [[28,44],[40,28],[60,28],[70,40]] }
+];
+CHARS_CURSIVE['s'] = [
+  { pts: cubicPts(65,38, 65,22, 28,22, 28,53) },
+  { pts: cubicPts(28,53, 28,84, 72,84, 72,68) }
+];
+CHARS_CURSIVE['t'] = [
+  { pts: cubicPts(50,14, 48,28, 34,52, 28,74) },
+  { pts: [[22,44],[66,44]] }
+];
+CHARS_CURSIVE['u'] = [{
+  pts: [[28,32],[28,64],[40,76],[60,76],[72,64],[72,74]]
+}];
+CHARS_CURSIVE['v'] = [
+  { pts: [[28,32],[50,74]] },
+  { pts: [[50,74],[72,32]] }
+];
+CHARS_CURSIVE['w'] = [
+  { pts: [[20,32],[34,74]] },
+  { pts: [[34,74],[50,46]] },
+  { pts: [[50,46],[66,74]] },
+  { pts: [[66,74],[80,32]] }
+];
+CHARS_CURSIVE['x'] = [
+  { pts: cubicPts(28,32, 48,46, 52,56, 72,74) },
+  { pts: cubicPts(72,32, 52,46, 48,56, 28,74) }
+];
+CHARS_CURSIVE['y'] = [
+  { pts: [[28,32],[50,60]] },
+  { pts: [[72,32],[50,60],[40,80],[26,76]] }
+];
+CHARS_CURSIVE['z'] = [
+  { pts: [[28,32],[72,32]] },
+  { pts: cubicPts(72,32, 42,40, 54,66, 28,74) },
+  { pts: [[28,74],[72,74]] }
+];
+
+function getCharSet() {
+  if (state.mode === 'lower')   return CHARS_LOWER;
+  if (state.mode === 'cursive') return CHARS_CURSIVE;
+  return CHARS;
+}
+function getCompletionKey(ch) { return state.mode + '_' + ch; }
+
+/* ========================================================
    AUDIO (Web Audio API — sons synthétiques)
    ======================================================== */
 const Audio = {
@@ -616,15 +861,18 @@ const Audio = {
    ÉTAT DE L'APPLICATION
    ======================================================== */
 const state = {
+  mode: 'upper',
   currentChar: 'A',
-  completed: new Set(JSON.parse(localStorage.getItem('lm_done') || '[]')),
+  completed: new Set(JSON.parse(localStorage.getItem('lm_done2') || '[]')),
   trace: {
     strokeIdx: 0,
+    strokeStars: [],
     drawing: false,
     drawnPts: [],        // points en espace canvas
     inkTrails: [],       // [{pts, color}] pour chaque trait réussi
     pulseT: 0,           // animation du point de départ
-    failed: false
+    failed: false,
+    _flashT: 0
   },
   game: {
     score: 0,
@@ -638,7 +886,7 @@ const state = {
 };
 
 function saveCompleted() {
-  localStorage.setItem('lm_done', JSON.stringify([...state.completed]));
+  localStorage.setItem('lm_done2', JSON.stringify([...state.completed]));
 }
 
 /* ========================================================
@@ -704,7 +952,7 @@ const Renderer = {
     ctx.roundRect(0, 0, w, w, 20);
     ctx.fill();
 
-    const char  = CHARS[state.currentChar];
+    const char  = getCharSet()[state.currentChar];
     const tr    = state.trace;
     const total = char.length;
     const si    = tr.strokeIdx;
@@ -835,6 +1083,7 @@ const TraceEngine = {
   reset() {
     const tr = state.trace;
     tr.strokeIdx  = 0;
+    tr.strokeStars = [];
     tr.drawing    = false;
     tr.drawnPts   = [];
     tr.inkTrails  = [];
@@ -847,7 +1096,7 @@ const TraceEngine = {
   onDown(cx, cy) {
     const tr  = state.trace;
     const si  = tr.strokeIdx;
-    const char = CHARS[state.currentChar];
+    const char = getCharSet()[state.currentChar];
     if (si >= char.length) return;
 
     // Convertir en espace 100×100
@@ -872,67 +1121,114 @@ const TraceEngine = {
   },
 
   onUp() {
-    const tr   = state.trace;
+    const tr = state.trace;
     if (!tr.drawing) return;
     tr.drawing = false;
 
-    const si    = tr.strokeIdx;
-    const char  = CHARS[state.currentChar];
+    const si     = tr.strokeIdx;
+    const char   = getCharSet()[state.currentChar];
     const stroke = char[si];
+    const drawn  = tr.drawnPts.map(([x,y]) => [invSc(x), invSc(y)]);
 
-    // Convertir les points dessinés en espace 100×100
-    const drawn100 = tr.drawnPts.map(([x,y]) => [invSc(x), invSc(y)]);
+    if (drawn.length < 2) { tr.drawnPts = []; return; }
 
-    // Évaluer la couverture
-    const N = stroke.pts.length;
-    let covered = 0;
-    for (const wp of stroke.pts) {
-      const d = drawn100.reduce((best, p) =>
-        Math.min(best, Math.hypot(p[0]-wp[0], p[1]-wp[1])), Infinity);
-      if (d <= this.COVERAGE_THRESH) covered++;
+    const wps = stroke.pts;
+    const N   = wps.length;
+
+    // Map chaque waypoint à l'index du point dessiné le plus proche
+    const wpMap = wps.map(wp => {
+      let minD = Infinity, bestIdx = 0;
+      drawn.forEach(([px,py], i) => {
+        const d = Math.hypot(px - wp[0], py - wp[1]);
+        if (d < minD) { minD = d; bestIdx = i; }
+      });
+      return { dist: minD, idx: bestIdx };
+    });
+
+    // Couverture : fraction de waypoints à portée
+    const covered  = wpMap.filter(w => w.dist <= this.COVERAGE_THRESH).length;
+    const coverage = covered / N;
+
+    // Direction : les indices doivent être non-décroissants
+    let dirOk = 0;
+    for (let i = 1; i < N; i++) {
+      if (wpMap[i].idx >= wpMap[i-1].idx - 1) dirOk++;
     }
-    const ratio = covered / N;
+    const dirRatio = N > 1 ? dirOk / (N - 1) : 1;
 
-    if (ratio >= this.COVERAGE_MIN) {
-      // Succès
-      const col = STROKE_COLORS[si % STROKE_COLORS.length];
-      tr.inkTrails.push({ pts: [...tr.drawnPts], color: col });
-      tr.drawnPts = [];
-      tr._flashT  = 1;
-      tr.strokeIdx++;
-      Audio.strokeOk();
+    // Proximité du point de départ
+    const startDist = Math.hypot(drawn[0][0] - wps[0][0], drawn[0][1] - wps[0][1]);
+    const startedOk = startDist <= this.START_THRESH;
 
-      if (tr.strokeIdx >= char.length) {
-        // Personnage terminé !
-        setTimeout(() => this._charComplete(), 400);
-      } else {
-        this._updateUI();
-        this._hint(`Super ! Trait ${tr.strokeIdx + 1} maintenant 👉`, 'good');
-      }
-    } else {
-      // Échec
+    // Calcul des étoiles
+    let stars;
+    if      (coverage < 0.52 || dirRatio < 0.42)                    stars = 0;
+    else if (coverage >= 0.80 && dirRatio >= 0.75 && startedOk)     stars = 3;
+    else if (coverage >= 0.65 && dirRatio >= 0.58)                   stars = 2;
+    else                                                              stars = 1;
+
+    if (stars === 0) {
       tr.drawnPts = [];
       tr.failed   = true;
       Audio.error();
-      const pct = Math.round(ratio * 100);
-      this._hint(`Essaie encore… (${pct}% du trait) 😅`, 'err');
+      const dirPct = Math.round(dirRatio * 100);
+      const covPct = Math.round(coverage * 100);
+      this._hint(`Essaie encore… (${covPct}% tracé, ${dirPct}% direction) 😅`, 'err');
+      return;
+    }
+
+    // Succès
+    const col = STROKE_COLORS[si % STROKE_COLORS.length];
+    tr.inkTrails.push({ pts: [...tr.drawnPts], color: col });
+    tr.drawnPts = [];
+    tr._flashT  = 1;
+    tr.strokeIdx++;
+    tr.strokeStars.push(stars);
+    Audio.strokeOk();
+
+    if (tr.strokeIdx >= char.length) {
+      setTimeout(() => this._charComplete(), 400);
+    } else {
+      this._updateUI();
+      this._hint(`${'⭐'.repeat(stars)} Trait ${tr.strokeIdx + 1} maintenant 👉`, 'good');
     }
   },
 
   _charComplete() {
-    const ch = state.currentChar;
-    state.completed.add(ch);
+    const ch  = state.currentChar;
+    const key = getCompletionKey(ch);
+    state.completed.add(key);
     saveCompleted();
     Audio.complete();
+
+    const tr       = state.trace;
+    const avgStars = tr.strokeStars.length > 0
+      ? Math.round(tr.strokeStars.reduce((a,b) => a+b, 0) / tr.strokeStars.length)
+      : 3;
+
     document.getElementById('result-char').textContent = ch;
-    document.getElementById('result-sub').textContent  =
-      `Tu as bien écrit le ${ch} !`;
+    document.getElementById('result-sub').textContent  = `Tu as bien écrit le ${ch} !`;
+
+    // Étoiles dynamiques
+    const row = document.getElementById('stars-row');
+    row.innerHTML = '';
+    for (let i = 1; i <= 3; i++) {
+      const d = document.createElement('div');
+      d.className = 'star-icon' + (i > avgStars ? ' dim' : '');
+      d.textContent = '⭐';
+      row.appendChild(d);
+    }
+    document.getElementById('result-feedback').textContent =
+      avgStars === 3 ? 'Tracé parfait ! 🎯'
+    : avgStars === 2 ? 'Très bien, continue !'
+    : 'Bien essayé, pratique encore !';
+
     Screens.show('result');
   },
 
   _updateUI() {
     const si    = state.trace.strokeIdx;
-    const total = CHARS[state.currentChar].length;
+    const total = getCharSet()[state.currentChar].length;
     document.getElementById('stroke-counter').innerHTML =
       `Trait <b>${si + 1}</b> / ${total}`;
     const pct = (si / total) * 100;
@@ -1172,25 +1468,27 @@ const MiniGame = {
    CONSTRUCTION DU MENU
    ======================================================== */
 function buildMenu() {
-  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const digits  = '0123456789';
-  const gl = document.getElementById('grid-letters');
-  const gd = document.getElementById('grid-digits');
-  gl.innerHTML = ''; gd.innerHTML = '';
-
-  letters.split('').forEach(ch => {
-    const btn = document.createElement('button');
-    btn.className = 'char-btn letter' + (state.completed.has(ch) ? ' done' : '');
-    btn.textContent = ch;
-    btn.addEventListener('pointerdown', () => startTrace(ch));
-    gl.appendChild(btn);
+  // Sync active tab
+  document.querySelectorAll('.mode-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === state.mode);
   });
-  digits.split('').forEach(ch => {
+
+  const grid = document.getElementById('char-grid');
+  grid.innerHTML = '';
+
+  const chars = state.mode === 'upper'
+    ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('')
+    : 'abcdefghijklmnopqrstuvwxyz'.split('');
+
+  chars.forEach(ch => {
     const btn = document.createElement('button');
-    btn.className = 'char-btn digit' + (state.completed.has(ch) ? ' done' : '');
+    const key = getCompletionKey(ch);
+    const isDigit = ch >= '0' && ch <= '9';
+    btn.className = 'char-btn ' + (isDigit ? 'digit' : 'letter') +
+                    (state.completed.has(key) ? ' done' : '');
     btn.textContent = ch;
     btn.addEventListener('pointerdown', () => startTrace(ch));
-    gd.appendChild(btn);
+    grid.appendChild(btn);
   });
 }
 
@@ -1285,6 +1583,12 @@ document.getElementById('btn-game-menu').addEventListener('click', () => {
 /* ========================================================
    INIT
    ======================================================== */
+document.querySelectorAll('.mode-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.mode = btn.dataset.mode;
+    buildMenu();
+  });
+});
 buildMenu();
 
 /* ========================================================
